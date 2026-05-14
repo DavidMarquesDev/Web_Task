@@ -1,6 +1,6 @@
 # Frontend — Task Management App
 
-Aplicação Angular para gerenciamento de tarefas, construída com **Angular 19**, **Standalone Components**, **Reactive Forms** e **SSR (Server-Side Rendering)**.
+Aplicação Angular para gerenciamento de tarefas, construída com **Angular 21**, **Standalone Components**, **Reactive Forms** e **SSR (Server-Side Rendering)**.
 
 ---
 
@@ -9,11 +9,10 @@ Aplicação Angular para gerenciamento de tarefas, construída com **Angular 19*
 ```
 /frontend
 ├── core/               ← Guards, interceptors, serviços singleton
-├── shared/             ← Componentes reutilizáveis
 ├── features/
 │   ├── auth/           ← Login e cadastro
 │   └── tasks/          ← CRUD de tarefas
-└── layout/             ← Navbar, estrutura visual
+└── layout/             ← Navbar
 ```
 
 ### Princípios
@@ -23,6 +22,7 @@ Aplicação Angular para gerenciamento de tarefas, construída com **Angular 19*
 - **Reactive Forms** — formulários reativos com validação
 - **Lazy Loading** — carregamento sob demanda das rotas
 - **SSR** — Server-Side Rendering para melhor SEO e performance inicial
+- **HttpClient com Fetch API** (`withFetch()`) — recomendado para SSR
 
 ---
 
@@ -38,19 +38,21 @@ frontend/
 │   │   │   └── task/          ← TaskService, modelos
 │   │   ├── features/
 │   │   │   ├── auth/
-│   │   │   │   ├── login/     ← LoginComponent
-│   │   │   │   └── register/  ← RegisterComponent
+│   │   │   │   ├── login/     ← Login
+│   │   │   │   └── register/  ← Register
 │   │   │   └── tasks/
-│   │   │       ├── task-list/ ← TaskListComponent
-│   │   │       └── task-form/ ← TaskFormComponent
+│   │   │       ├── task-list/ ← TaskList
+│   │   │       └── task-form/ ← TaskForm
 │   │   ├── layout/
-│   │   │   └── navbar/        ← NavbarComponent
+│   │   │   └── navbar/        ← Navbar
 │   │   ├── app.ts             ← Componente raiz
-│   │   ├── app.config.ts      ← Configuração da aplicação
+│   │   ├── app.config.ts      ← Configuração da aplicação (HttpClient, SSR)
 │   │   └── app.routes.ts      ← Rotas com lazy loading
 │   ├── main.ts
+│   ├── main.server.ts
 │   ├── index.html
 │   └── styles.css
+├── proxy.conf.json       ← Proxy `/api/*` → http://localhost:5274
 ├── angular.json
 ├── package.json
 └── tsconfig.json
@@ -64,42 +66,26 @@ frontend/
 
 - [Node.js](https://nodejs.org/) 18+
 - [npm](https://www.npmjs.com/) 9+
-- Backend rodando (ver [README do Backend](../backend/README.md))
+- Backend rodando em `http://localhost:5274` (ver [README do Backend](../backend/README.md))
 
 ### Passo a passo
 
-1. **Acesse a pasta do frontend**
+1. **Instale as dependências**
 
 ```bash
-cd Web_Task/frontend
-```
-
-2. **Instale as dependências**
-
-```bash
+cd frontend
 npm install
 ```
 
-3. **Configure a URL da API**
-
-A aplicação usa um proxy para redirecionar chamadas `/api/*` para o backend. Edite `angular.json` ou crie um arquivo `proxy.conf.json`:
-
-```json
-{
-  "/api/*": {
-    "target": "http://localhost:5000",
-    "secure": false
-  }
-}
-```
-
-4. **Execute em modo de desenvolvimento**
+2. **Execute em modo de desenvolvimento**
 
 ```bash
 npm start
 ```
 
-Acesse em `http://localhost:4200`.
+O Angular dev server integra SSR automaticamente. Acesse em `http://localhost:4200`.
+
+> O proxy já está configurado em `proxy.conf.json` — toda requisição `/api/*` é redirecionada para `http://localhost:5274`.
 
 ---
 
@@ -125,7 +111,7 @@ Login Form → AuthService.login() → POST /api/auth/login
 
 - **AuthGuard**: bloqueia rotas não autenticadas, redirecionando para `/login`
 - **JwtInterceptor**: injeta automaticamente o header `Authorization: Bearer <token>` em toda requisição HTTP
-- **AuthService**: gerencia token no `localStorage`, métodos `login()`, `register()`, `logout()`, `isAuthenticated()`
+- **AuthService**: gerencia token no `localStorage` (com `isPlatformBrowser` para SSR), métodos `login()`, `register()`, `logout()`, `isAuthenticated()`
 
 ---
 
@@ -135,12 +121,12 @@ Login Form → AuthService.login() → POST /api/auth/login
 npm run build
 ```
 
-O resultado será gerado em `dist/frontend/`.
+O resultado será gerado em `dist/frontend/` (browser + server para SSR).
 
-Para servir com SSR:
+Para servir com SSR em produção:
 
 ```bash
-npm run serve:ssr
+npm run serve:ssr:frontend
 ```
 
 ---
@@ -149,11 +135,11 @@ npm run serve:ssr
 
 | Tecnologia | Versão |
 |---|---|
-| Angular | 19 |
-| TypeScript | ~5 |
+| Angular | 21 |
+| TypeScript | ~5.9 |
 | Reactive Forms | nativo |
 | Angular SSR | @angular/ssr |
-| HttpClient | nativo |
+| HttpClient (Fetch API) | nativo |
 
 ---
 

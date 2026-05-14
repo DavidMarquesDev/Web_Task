@@ -28,65 +28,45 @@ Sistema web para gerenciamento de tarefas com autenticação JWT, onde cada usu�
 - ✅ Cadastro e autenticação de usuários (JWT + BCrypt)
 - ✅ CRUD completo de tarefas
 - ✅ Isolamento de dados por usuário
-- ✅ Interface responsiva
+- ✅ Interface responsiva com Angular SSR
 - ✅ Tratamento global de erros
-- ✅ Testes unitários
+- ✅ Testes unitários (xUnit)
 
 ---
 
-## 🏗️ Arquitetura
+## 🚀 Quick Start (Desenvolvimento)
 
-**Backend** — Camadas simples sem overengineering:
-
-```
-Request → Controller → Service → Repository → Database
-```
-
-**Frontend** — Standalone Components com SSR:
-
-```
-Component → Service (HttpClient) → API Backend
-```
-
-Princípios adotados:
-- Separação de responsabilidades
-- SOLID quando faz sentido
-- Clean Code pragmático
-- **Sem** Entity Framework, Dapper, MediatR, CQRS, Event Sourcing ou Microservices
-
----
-
-## 🚀 Quick Start
-
-### 1. Backend
+### 1. Suba o PostgreSQL com Docker Compose (recomendado)
 
 ```bash
-# Acesse a pasta do backend
+docker compose up -d
+```
+
+Isso inicializa o PostgreSQL 16 e executa automaticamente o script `Database/init.sql` (criação das tabelas).
+
+> Alternativa: instale PostgreSQL manualmente e execute `psql -U postgres -d taskmanager -f backend/Database/init.sql`.
+
+### 2. Backend
+
+```bash
 cd backend
-
-# Execute o script SQL para criar as tabelas
-# (requer PostgreSQL rodando)
-psql -U postgres -d taskmanager -f Database/init.sql
-
-# Configure a connection string em appsettings.json
-# Execute a API
 dotnet run
 ```
 
+A API roda em `http://localhost:5274`.
+
 > 📖 [Documentação completa do Backend](./backend/README.md)
 
-### 2. Frontend
+### 3. Frontend
 
 ```bash
-# Acesse a pasta do frontend
 cd frontend
-
-# Instale as dependências
 npm install
-
-# Execute em modo desenvolvimento
 npm start
 ```
+
+O frontend roda em `http://localhost:4200`.  
+Toda requisição `/api/*` é redirecionada para `http://localhost:5274` via proxy configurado em `proxy.conf.json`.
 
 > 📖 [Documentação completa do Frontend](./frontend/README.md)
 
@@ -102,21 +82,22 @@ npm start
 │   ├── Repositories/     ← ADO.NET puro (Npgsql)
 │   ├── Models/           ← Entidades
 │   ├── DTOs/             ← Request/Response
-│   ├── Middleware/        ← Exception handling
-│   ├── Auth/             ← JWT
-│   ├── Database/         ← Script SQL
-│   ├── Tests/            ← xUnit
-│   └── README.md         ← Documentação do backend
+│   ├── Middleware/        ← Exception handling global
+│   ├── Auth/             ← JWT Service
+│   ├── Database/         ← Script SQL (init.sql)
+│   └── Tests/            ← xUnit
 │
-├── frontend/             ← Angular 19
-│   ├── core/             ← Guards, interceptors, serviços
-│   ├── features/         ← Login, Register, Tasks
-│   ├── layout/           ← Navbar
-│   └── README.md         ← Documentação do frontend
+├── frontend/             ← Angular 21 (Standalone, SSR)
+│   ├── src/app/
+│   │   ├── core/         ← Guards, interceptors, serviços
+│   │   ├── features/     ← Login, Register, TaskList, TaskForm
+│   │   └── layout/       ← Navbar
+│   ├── proxy.conf.json   ← Proxy p/ API (localhost:5274)
+│   └── package.json
 │
+├── docker-compose.yml    ← PostgreSQL 16 com init.sql automático
 ├── docs/                 ← Documentação do projeto
 │   └── roteiro-tecnico.md
-│
 └── README.md             ← Este arquivo
 ```
 
@@ -127,22 +108,18 @@ npm start
 | Camada | Tecnologia |
 |---|---|
 | **Backend** | ASP.NET Core 10 Web API |
-| **Database** | PostgreSQL + ADO.NET (Npgsql) |
+| **Database** | PostgreSQL 16 + ADO.NET (Npgsql) |
 | **Autenticação** | JWT + BCrypt |
-| **Frontend** | Angular 19 (Standalone, SSR) |
+| **Frontend** | Angular 21 (Standalone, SSR, Reactive Forms) |
 | **Testes** | xUnit |
+| **Docker** | PostgreSQL 16 Alpine |
 | **Versionamento** | Git + GitHub |
 
 ---
 
 ## 🔐 Credenciais de Demo
 
-| Campo | Valor |
-|---|---|
-| Email | `demo@taskapp.com` |
-| Senha | `password123` |
-
-> Execute o script `Database/init.sql` com os dados de seed para testar.
+Para testar, cadastre um novo usuário pela tela de registro (`/register`) e faça login.
 
 ---
 

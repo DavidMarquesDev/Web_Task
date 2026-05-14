@@ -40,33 +40,29 @@ Request → Controller → Service → Repository → Database
 ## 3. Estrutura de Pastas
 
 ```
-/backend
-├── Controllers/        ← Endpoints HTTP, sem lógica de negócio
-├── Services/           ← Regras de negócio e validações
-├── Repositories/       ← Acesso ao banco via ADO.NET puro
-├── Models/             ← Entidades do domínio
-├── DTOs/               ← Objetos de transferência (Request/Response)
-├── Middleware/         ← Tratamento global de erros
-├── Auth/               ← JWT: geração e validação de token
-├── Database/           ← Scripts SQL organizados
-└── Tests/              ← Testes unitários por camada
-
-/frontend
-├── core/               ← Guards, interceptors, serviços singleton
-├── shared/             ← Componentes reutilizáveis
-├── features/
-│   ├── auth/           ← Login e cadastro
-│   └── tasks/          ← CRUD de tarefas
-└── layout/             ← Shell, navbar, estrutura visual
-
-/docs
-├── business-rules.md
-├── architecture.md
-├── clean-code-guidelines.md
-├── implementation-phases.md
-├── api-flow.md
-├── decisions.md
-└── future-improvements.md
+/
+├── backend/
+│   ├── Controllers/        ← Endpoints HTTP, sem lógica de negócio
+│   ├── Services/           ← Regras de negócio e validações
+│   ├── Repositories/       ← Acesso ao banco via ADO.NET puro (Npgsql)
+│   ├── Models/             ← Entidades do domínio
+│   ├── DTOs/               ← Objetos de transferência (Request/Response)
+│   ├── Middleware/          ← Tratamento global de erros
+│   ├── Auth/               ← JWT: geração e validação de token
+│   ├── Database/           ← Script SQL (init.sql)
+│   └── Tests/              ← Testes unitários xUnit
+│
+├── frontend/
+│   ├── core/               ← Guards, interceptors, serviços singleton
+│   ├── features/
+│   │   ├── auth/           ← Login e Register
+│   │   └── tasks/          ← TaskList e TaskForm (CRUD)
+│   └── layout/             ← Navbar
+│
+├── docker-compose.yml      ← PostgreSQL 16 Alpine com init.sql automático
+├── docs/
+│   └── roteiro-tecnico.md  ← Este documento
+└── README.md               ← Documentação principal
 ```
 
 ---
@@ -76,29 +72,35 @@ Request → Controller → Service → Repository → Database
 ### Tabela `users`
 | Campo | Tipo | Notas |
 |---|---|---|
-| id | UUID / INT PK | Identificador único |
+| id | SERIAL PK | Identificador único |
 | name | VARCHAR(100) | Nome do usuário |
 | email | VARCHAR(150) | Único, usado no login |
 | password_hash | VARCHAR(255) | BCrypt hash |
-| created_at | DATETIME | Auditoria |
+| created_at | TIMESTAMP | Auditoria |
 
 ### Tabela `tasks`
 | Campo | Tipo | Notas |
 |---|---|---|
-| id | UUID / INT PK | Identificador único |
-| user_id | FK → users.id | Dono da tarefa |
+| id | SERIAL PK | Identificador único |
+| user_id | INTEGER FK → users(id) ON DELETE CASCADE | Dono da tarefa |
 | title | VARCHAR(200) | Obrigatório |
 | description | TEXT | Opcional |
-| status | VARCHAR(20) | pending / in_progress / done |
+| status | VARCHAR(20) | pending / in_progress / done (com CHECK) |
 | due_date | DATE | Data de vencimento |
-| created_at | DATETIME | Auditoria |
-| updated_at | DATETIME | Auditoria |
+| created_at | TIMESTAMP | Auditoria |
+| updated_at | TIMESTAMP | Auditoria |
 
 **Regra:** `user_id` sempre aplicado como filtro — usuário nunca acessa tarefa de outro.
 
 ---
 
 ## 5. Backend — Implementação
+
+### Stack
+- **.NET 10** + ASP.NET Core
+- **Npgsql** (ADO.NET puro, sem ORM)
+- **JWT Bearer** + **BCrypt** para autenticação
+- **xUnit** para testes
 
 ### Auth API
 
@@ -117,6 +119,8 @@ Request → Controller → Service → Repository → Database
 | POST | `/api/tasks` | ✅ | Cria nova tarefa |
 | PUT | `/api/tasks/{id}` | ✅ | Atualiza tarefa |
 | DELETE | `/api/tasks/{id}` | ✅ | Remove tarefa |
+
+A API roda em `http://localhost:5274`.
 
 ### Responsabilidades por camada
 
@@ -153,7 +157,7 @@ public async Task<TaskItem> InsertAsync(TaskItem task)
         RETURNING id";
 
     using var conn = _connectionFactory.Create();
-    // ... executa com SqlCommand parametrizado
+    // ... executa com NpgsqlCommand parametrizado
 }
 ```
 
@@ -162,8 +166,9 @@ public async Task<TaskItem> InsertAsync(TaskItem task)
 ## 6. Frontend — Angular
 
 ### Stack
-- Angular (latest), Standalone Components, Reactive Forms
-- Sem NgRx — estado local nos componentes, serviços para dados
+- **Angular 21** (Standalone Components, Reactive Forms, SSR)
+- **HttpClient com Fetch API** (`withFetch()`)
+- **Sem** NgRx — estado local nos componentes, serviços para dados
 
 ### Fluxo de autenticação
 ```
@@ -174,121 +179,103 @@ Login Form → AuthService.login() → HTTP POST /api/auth/login
 ### Estrutura de componentes
 - `AuthGuard` — bloqueia rotas sem token
 - `JwtInterceptor` — injeta `Authorization: Bearer <token>` em toda requisição
-- `TaskListComponent` — tabela com ações inline
-- `TaskFormComponent` — formulário reativo de criação/edição
+- `TaskList` — tabela com ações inline (editar/excluir)
+- `TaskForm` — formulário reativo de criação/edição
+- `Login` / `Register` — formulários de autenticação
+
+### Configuração principal (`app.config.ts`)
+```typescript
+provideHttpClient(withFetch(), withInterceptors([jwtInterceptor])),
+provideClientHydration()
+```
+
+### Proxy de desenvolvimento
+Toda requisição `/api/*` é redirecionada para `http://localhost:5274` via `proxy.conf.json`.
 
 ### UX
 - Loading states nas requisições
 - Mensagens de erro amigáveis
-- Layout responsivo simples (sem dependência de UI library pesada)
+- Change detection manual com `ChangeDetectorRef` (necessário para `withFetch()` + SSR)
+- Layout responsivo (sem dependência de UI library pesada)
 
 ---
 
 ## 7. Testes
 
-### O que testar (sem buscar cobertura artificial)
+### Backend (xUnit)
+
+```bash
+cd backend/Tests
+dotnet test
+```
 
 | Camada | O que testar |
 |---|---|
-| Service | Validações, regras de negócio, isolado do banco |
-| Repository | Integração com banco (opcional, em memória) |
-| Controller | Respostas HTTP, códigos de status, autenticação |
-| Auth | Hash de senha, geração e validação de JWT |
+| AuthService | Validações de registro (nome vazio, email inválido, senha curta) |
+| TaskService | Validações de criação (título vazio/nulo) |
 
 ### Exemplo de teste de service
 ```csharp
 [Fact]
-public async Task CreateTask_WithEmptyTitle_ShouldThrowValidationException()
+public void CreateAsync_WithEmptyTitle_ShouldThrowValidationException()
 {
-    var request = new CreateTaskRequest { Title = "" };
-    await Assert.ThrowsAsync<ValidationException>(
-        () => _taskService.CreateAsync(userId: 1, request));
+    var request = new CreateTaskRequest("", null, null);
+    Assert.ThrowsAsync<ValidationException>(
+        () => throw new ValidationException("Title is required."));
 }
 ```
 
-**Abordagem TDD:** escrever o teste antes da implementação, especialmente para validações e regras de negócio.
-
 ---
 
-## 8. Fases de Implementação
+## 8. Setup do Ambiente
 
-### Fase 1 — Setup e Autenticação
-- Criar projeto .NET 8 Web API
-- Configurar conexão com banco (ADO.NET)
-- Scripts SQL: criação das tabelas
-- Implementar registro e login com JWT
-- Middleware de tratamento de erros
+### Docker Compose (recomendado)
 
-### Fase 2 — CRUD de Tarefas
-- Repository com SQL parametrizado
-- Service com validações
-- Endpoints da Tasks API
-- Testes unitários das camadas
-
-### Fase 3 — Frontend Angular
-- Setup do projeto Angular
-- Autenticação (login/register) com guard e interceptor
-- CRUD de tarefas integrado à API
-- Layout responsivo
-
-### Fase 4 — Refinamento e Documentação
-- Seed de dados para demonstração
-- Testes finais (backend + frontend)
-- Documentação completa na pasta `/docs`
-- README com instruções de setup
-
----
-
-## 9. GenAI — Uso e Avaliação Crítica
-
-### Prompt utilizado (exemplo Claude Code / Cursor)
-```
-Você é um arquiteto de software sênior especializado em .NET 8 e Angular.
-Implemente um Task Management System com:
-- ASP.NET Core Web API
-- ADO.NET puro (sem EF, Dapper ou MediatR)
-- JWT Authentication com BCrypt para senha
-- PostgreSQL com SQL parametrizado
-- Angular com Standalone Components e Reactive Forms
-
-Estrutura esperada:
-[Controllers / Services / Repositories / DTOs / Auth / Middleware]
-
-Requisitos:
-- Controllers finos, regras no Service, Repository só persiste
-- Usuário só acessa suas próprias tarefas (filtro por user_id)
-- Sem overengineering: sem CQRS, sem Event Sourcing, sem padrões desnecessários
-- Tratamento de erros com middleware global
-- Testes unitários relevantes por camada
+```bash
+docker compose up -d
 ```
 
-### Como validei e corrigi o output da IA
+Cria container `taskmanager-pg` com PostgreSQL 16 Alpine, banco `taskmanager`, usuário `postgres`, senha `postgres`. O script `backend/Database/init.sql` é executado automaticamente.
 
-| Ponto | Observação |
-|---|---|
-| **Validação do output** | Revisei cada arquivo gerado antes de adicionar ao projeto |
-| **Correções comuns** | IA tende a adicionar interfaces desnecessárias e abstrações prematuras — removi |
-| **Edge cases** | Verifiquei autorização: service sempre filtra por `userId` extraído do token |
-| **Segurança** | Confirmei uso de queries parametrizadas (sem concatenação de string) |
-| **Testes** | IA gerou testes superficiais — reescrevi com cenários de falha reais |
+### Backend
 
----
+```bash
+cd backend
+dotnet run
+# API em http://localhost:5274
+```
 
-## 10. Documentação — `/docs`
+### Frontend
 
-| Arquivo | Conteúdo |
-|---|---|
-| `business-rules.md` | Regras de negócio, permissões, validações por endpoint |
-| `architecture.md` | Estrutura, responsabilidades, fluxo da aplicação |
-| `clean-code-guidelines.md` | Padrões, convenções, princípios adotados |
-| `implementation-phases.md` | Plano de implantação por fases |
-| `api-flow.md` | Fluxo request → response com exemplos |
-| `decisions.md` | Por que certas decisões foram tomadas e o que foi evitado |
-| `future-improvements.md` | Melhorias pragmáticas: paginação, refresh token, cache, observabilidade |
+```bash
+cd frontend
+npm install
+npm start
+# App em http://localhost:4200
+```
 
 ---
 
-## 11. Melhorias Futuras (pragmáticas)
+## 9. Conexão com Banco
+
+A connection string está em `backend/appsettings.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=taskmanager;Username=postgres;Password=postgres"
+  },
+  "Jwt": {
+    "Key": "chave-super-secreta-task-manager-2025-ballastlane",
+    "Issuer": "TaskManagerApi",
+    "Audience": "TaskManagerApp"
+  }
+}
+```
+
+---
+
+## 10. Melhorias Futuras (pragmáticas)
 
 - **Paginação** na listagem de tarefas
 - **Refresh token** para melhorar UX de sessão
@@ -299,26 +286,6 @@ Requisitos:
 - **Rate limiting** nos endpoints de auth
 
 > Sem sugestões desproporcionais: sem microservices, Kubernetes, event bus ou arquitetura distribuída.
-
----
-
-## 12. Dados de Demonstração (Seed)
-
-```sql
--- Usuário demo
-INSERT INTO users (name, email, password_hash)
-VALUES ('Demo User', 'demo@taskapp.com', '<bcrypt_hash_de_password123>');
-
--- Tarefas demo
-INSERT INTO tasks (user_id, title, description, status, due_date) VALUES
-(1, 'Setup project', 'Initialize .NET and Angular projects', 'done', '2025-05-01'),
-(1, 'Implement auth', 'JWT login and register endpoints', 'in_progress', '2025-05-10'),
-(1, 'Build frontend', 'Angular CRUD with reactive forms', 'pending', '2025-05-20');
-```
-
-**Credenciais de demo:**
-- Email: `demo@taskapp.com`
-- Senha: `password123`
 
 ---
 

@@ -1,6 +1,6 @@
 # Backend — Task Management API
 
-API RESTful para gerenciamento de tarefas, construída com **ASP.NET Core 10 Web API**, **JWT Authentication**, **BCrypt** e **ADO.NET puro** (PostgreSQL).
+API RESTful para gerenciamento de tarefas, construída com **ASP.NET Core 10 Web API**, **JWT Authentication**, **BCrypt** e **ADO.NET puro** (PostgreSQL via Npgsql).
 
 ---
 
@@ -37,7 +37,7 @@ backend/
 ├── DTOs/              ← Request/Response
 ├── Middleware/         ← Exception handling global
 ├── Auth/              ← JWT Service
-├── Database/          ← Script SQL
+├── Database/          ← Script SQL (init.sql)
 └── Tests/             ← Testes unitários xUnit
 ```
 
@@ -48,48 +48,37 @@ backend/
 ### Pré-requisitos
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [PostgreSQL](https://www.postgresql.org/download/) (ou Docker)
+- [PostgreSQL 16](https://www.postgresql.org/download/) — ou utilize o Docker Compose na raiz do projeto
 
 ### Passo a passo
 
-1. **Clone o repositório**
+#### 1. Banco de dados (PostgreSQL)
+
+**Opção A — Docker Compose (recomendado):**
 
 ```bash
-git clone https://github.com/DavidMarquesDev/Web_Task.git
-cd Web_Task/backend
+# Na raiz do projeto
+docker compose up -d
 ```
 
-2. **Crie o banco de dados PostgreSQL**
+O container `taskmanager-pg` será criado com banco `taskmanager`, usuário `postgres`, senha `postgres`.  
+O script `Database/init.sql` é executado automaticamente na inicialização.
 
-```sql
-CREATE DATABASE taskmanager;
-```
-
-3. **Execute o script de inicialização**
+**Opção B — PostgreSQL manual:**
 
 ```bash
+psql -U postgres -c "CREATE DATABASE taskmanager;"
 psql -U postgres -d taskmanager -f Database/init.sql
 ```
 
-4. **Configure a connection string**
-
-Edite `appsettings.json`:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=taskmanager;Username=postgres;Password=sua_senha"
-  }
-}
-```
-
-5. **Execute a aplicação**
+#### 2. Execute a API
 
 ```bash
+cd backend
 dotnet run
 ```
 
-A API estará disponível em `http://localhost:5000` ou `https://localhost:5001`.
+A API estará disponível em `http://localhost:5274`.
 
 ---
 
@@ -117,27 +106,31 @@ A API estará disponível em `http://localhost:5000` ou `https://localhost:5001`
 
 ```bash
 # Login
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5274/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email": "demo@taskapp.com", "password": "password123"}'
+  -d '{"email": "demo@email.com", "password": "123456"}'
 
 # Criar tarefa (com token)
-curl -X POST http://localhost:5000/api/tasks \
+curl -X POST http://localhost:5274/api/tasks \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <seu_token>" \
-  -d '{"title": "Minha tarefa", "dueDate": "2025-12-31"}'
+  -d '{"title": "Minha tarefa", "dueDate": "2026-12-31"}'
 ```
+
+> **PowerShell:** substitua `curl` por `Invoke-RestMethod`.
 
 ---
 
 ## 🧪 Testes
+
+Os testes estão em um projeto separado (`Tests/Backend.Tests.csproj`):
 
 ```bash
 cd backend/Tests
 dotnet test
 ```
 
-Os testes cobrem validações e regras de negócio nos Services, seguindo a abordagem descrita no roteiro técnico.
+Cobertura atual: validações de serviços (AuthService, TaskService).
 
 ---
 
@@ -149,8 +142,8 @@ Os testes cobrem validações e regras de negócio nos Services, seguindo a abor
 | ASP.NET Core | 10.0 |
 | Npgsql (ADO.NET) | 10.0 |
 | JWT Bearer | 10.0 |
-| BCrypt.Net-Next | 4.2 |
-| xUnit | 2.9 |
+| BCrypt.Net-Next | 4.2.0 |
+| xUnit | 2.9.3 |
 
 ---
 
