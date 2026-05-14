@@ -1,0 +1,169 @@
+# Backend — Task Management API
+
+API RESTful para gerenciamento de tarefas, construída com **ASP.NET Core 10 Web API**, **JWT Authentication**, **BCrypt** e **ADO.NET puro** (PostgreSQL).
+
+---
+
+## 🏗️ Arquitetura
+
+```
+Request → Controller → Service → Repository → Database
+                ↕
+              DTOs
+```
+
+Camadas com responsabilidades bem definidas, sem ORM (Entity Framework, Dapper), sem CQRS, sem MediatR.
+
+| Camada | Responsabilidade |
+|---|---|
+| **Controller** | Fino, só orquestra — recebe request, chama service, retorna response |
+| **Service** | Regras de negócio, validações, autorização |
+| **Repository** | Acesso ao banco via ADO.NET puro (Npgsql) |
+| **Models** | Entidades do domínio |
+| **DTOs** | Objetos de transferência (Request/Response) |
+| **Middleware** | Tratamento global de erros |
+| **Auth** | Geração e validação de JWT |
+
+---
+
+## 📁 Estrutura de Pastas
+
+```
+backend/
+├── Controllers/       ← Endpoints HTTP
+├── Services/          ← Regras de negócio
+├── Repositories/      ← ADO.NET puro
+├── Models/            ← Entidades
+├── DTOs/              ← Request/Response
+├── Middleware/         ← Exception handling global
+├── Auth/              ← JWT Service
+├── Database/          ← Script SQL
+└── Tests/             ← Testes unitários xUnit
+```
+
+---
+
+## 🚀 Como Executar
+
+### Pré-requisitos
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [PostgreSQL](https://www.postgresql.org/download/) (ou Docker)
+
+### Passo a passo
+
+1. **Clone o repositório**
+
+```bash
+git clone https://github.com/DavidMarquesDev/Web_Task.git
+cd Web_Task/backend
+```
+
+2. **Crie o banco de dados PostgreSQL**
+
+```sql
+CREATE DATABASE taskmanager;
+```
+
+3. **Execute o script de inicialização**
+
+```bash
+psql -U postgres -d taskmanager -f Database/init.sql
+```
+
+4. **Configure a connection string**
+
+Edite `appsettings.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=taskmanager;Username=postgres;Password=sua_senha"
+  }
+}
+```
+
+5. **Execute a aplicação**
+
+```bash
+dotnet run
+```
+
+A API estará disponível em `http://localhost:5000` ou `https://localhost:5001`.
+
+---
+
+## 📋 Endpoints
+
+### Autenticação
+
+| Método | Endpoint | Auth | Descrição |
+|---|---|---|---|
+| POST | `/api/auth/register` | ❌ | Cadastro de usuário |
+| POST | `/api/auth/login` | ❌ | Login, retorna JWT |
+| GET | `/api/auth/me` | ✅ | Dados do usuário autenticado |
+
+### Tarefas (todos os endpoints exigem `Authorization: Bearer <token>`)
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | `/api/tasks` | Lista tarefas do usuário logado |
+| GET | `/api/tasks/{id}` | Busca tarefa por ID |
+| POST | `/api/tasks` | Cria nova tarefa |
+| PUT | `/api/tasks/{id}` | Atualiza tarefa |
+| DELETE | `/api/tasks/{id}` | Remove tarefa |
+
+### Exemplo de requisição
+
+```bash
+# Login
+curl -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "demo@taskapp.com", "password": "password123"}'
+
+# Criar tarefa (com token)
+curl -X POST http://localhost:5000/api/tasks \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <seu_token>" \
+  -d '{"title": "Minha tarefa", "dueDate": "2025-12-31"}'
+```
+
+---
+
+## 🧪 Testes
+
+```bash
+cd backend/Tests
+dotnet test
+```
+
+Os testes cobrem validações e regras de negócio nos Services, seguindo a abordagem descrita no roteiro técnico.
+
+---
+
+## 🛠️ Tecnologias
+
+| Tecnologia | Versão |
+|---|---|
+| .NET | 10.0 |
+| ASP.NET Core | 10.0 |
+| Npgsql (ADO.NET) | 10.0 |
+| JWT Bearer | 10.0 |
+| BCrypt.Net-Next | 4.2 |
+| xUnit | 2.9 |
+
+---
+
+## 🔐 Segurança
+
+- Senhas armazenadas com **BCrypt** (hash + salt)
+- Autenticação via **JWT** (validade de 8 horas)
+- **Queries parametrizadas** (sem concatenação de strings SQL)
+- **Filtro por `user_id`** em todas as operações de tarefa — o usuário só acessa as próprias tarefas
+- Middleware global de tratamento de erros (não expõe detalhes internos)
+
+---
+
+## 📄 Licença
+
+Projeto de estudo para fins de apresentação técnica — Ballastlane.

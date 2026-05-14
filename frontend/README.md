@@ -1,59 +1,162 @@
-# Frontend
+# Frontend — Task Management App
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.11.
+Aplicação Angular para gerenciamento de tarefas, construída com **Angular 19**, **Standalone Components**, **Reactive Forms** e **SSR (Server-Side Rendering)**.
 
-## Development server
+---
 
-To start a local development server, run:
+## 🏗️ Arquitetura
 
-```bash
-ng serve
+```
+/frontend
+├── core/               ← Guards, interceptors, serviços singleton
+├── shared/             ← Componentes reutilizáveis
+├── features/
+│   ├── auth/           ← Login e cadastro
+│   └── tasks/          ← CRUD de tarefas
+└── layout/             ← Navbar, estrutura visual
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+### Princípios
 
-## Code scaffolding
+- **Standalone Components** — sem NgModules
+- **Estado local** — sem NgRx ou gerenciamento de estado complexo
+- **Reactive Forms** — formulários reativos com validação
+- **Lazy Loading** — carregamento sob demanda das rotas
+- **SSR** — Server-Side Rendering para melhor SEO e performance inicial
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+---
 
-```bash
-ng generate component component-name
+## 📁 Estrutura de Pastas
+
+```
+frontend/
+├── src/
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── auth/          ← AuthService, AuthGuard
+│   │   │   ├── jwt/           ← JwtInterceptor
+│   │   │   └── task/          ← TaskService, modelos
+│   │   ├── features/
+│   │   │   ├── auth/
+│   │   │   │   ├── login/     ← LoginComponent
+│   │   │   │   └── register/  ← RegisterComponent
+│   │   │   └── tasks/
+│   │   │       ├── task-list/ ← TaskListComponent
+│   │   │       └── task-form/ ← TaskFormComponent
+│   │   ├── layout/
+│   │   │   └── navbar/        ← NavbarComponent
+│   │   ├── app.ts             ← Componente raiz
+│   │   ├── app.config.ts      ← Configuração da aplicação
+│   │   └── app.routes.ts      ← Rotas com lazy loading
+│   ├── main.ts
+│   ├── index.html
+│   └── styles.css
+├── angular.json
+├── package.json
+└── tsconfig.json
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
+
+## 🚀 Como Executar
+
+### Pré-requisitos
+
+- [Node.js](https://nodejs.org/) 18+
+- [npm](https://www.npmjs.com/) 9+
+- Backend rodando (ver [README do Backend](../backend/README.md))
+
+### Passo a passo
+
+1. **Acesse a pasta do frontend**
 
 ```bash
-ng generate --help
+cd Web_Task/frontend
 ```
 
-## Building
-
-To build the project run:
+2. **Instale as dependências**
 
 ```bash
-ng build
+npm install
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+3. **Configure a URL da API**
 
-## Running unit tests
+A aplicação usa um proxy para redirecionar chamadas `/api/*` para o backend. Edite `angular.json` ou crie um arquivo `proxy.conf.json`:
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+```json
+{
+  "/api/*": {
+    "target": "http://localhost:5000",
+    "secure": false
+  }
+}
+```
+
+4. **Execute em modo de desenvolvimento**
 
 ```bash
-ng test
+npm start
 ```
 
-## Running end-to-end tests
+Acesse em `http://localhost:4200`.
 
-For end-to-end (e2e) testing, run:
+---
+
+## 🧭 Rotas
+
+| Rota | Componente | Protegida | Descrição |
+|---|---|---|---|
+| `/login` | Login | ❌ | Tela de login |
+| `/register` | Register | ❌ | Tela de cadastro |
+| `/tasks` | TaskList | ✅ | Listagem de tarefas |
+| `/tasks/new` | TaskForm | ✅ | Criar nova tarefa |
+| `/tasks/:id/edit` | TaskForm | ✅ | Editar tarefa existente |
+| `/` | — | ✅ | Redireciona para `/tasks` |
+
+---
+
+## 🔐 Fluxo de Autenticação
+
+```
+Login Form → AuthService.login() → POST /api/auth/login
+  → Salva token (localStorage) → Redireciona para /tasks
+```
+
+- **AuthGuard**: bloqueia rotas não autenticadas, redirecionando para `/login`
+- **JwtInterceptor**: injeta automaticamente o header `Authorization: Bearer <token>` em toda requisição HTTP
+- **AuthService**: gerencia token no `localStorage`, métodos `login()`, `register()`, `logout()`, `isAuthenticated()`
+
+---
+
+## 🧪 Build de Produção
 
 ```bash
-ng e2e
+npm run build
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+O resultado será gerado em `dist/frontend/`.
 
-## Additional Resources
+Para servir com SSR:
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```bash
+npm run serve:ssr
+```
+
+---
+
+## 🛠️ Tecnologias
+
+| Tecnologia | Versão |
+|---|---|
+| Angular | 19 |
+| TypeScript | ~5 |
+| Reactive Forms | nativo |
+| Angular SSR | @angular/ssr |
+| HttpClient | nativo |
+
+---
+
+## 📄 Licença
+
+Projeto de estudo para fins de apresentação técnica — Ballastlane.
